@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import { createBlackHole, ASPECT as BH_ASPECT, SHADOW_FRAC } from './BlackHole';
+import { createConstellation } from './six/constellation';
 
 const CONNECTION_DIST = 150;
 const CONNECTION_DIST_SQ = CONNECTION_DIST * CONNECTION_DIST;
@@ -133,7 +134,11 @@ function hitsBlackHole(hole, x, y) {
   return dx * dx + dy * dy < 1;
 }
 
-function StarField() {
+// paused: another page covers this one, so only the cursor keeps running
+// coverHover: ref, true while the pointer is over something clickable on that page
+// onSixNear / onSixEnter: the hidden 6 was found / opened
+// onSixStage: true while the 6 has the screen to itself
+function StarField({ paused = false, coverHover, onSixNear, onSixStage, onSixEnter }) {
   const canvasRef = useRef(null);
   const bhCanvasRef = useRef(null);
   const labelRef = useRef(null);
@@ -147,6 +152,14 @@ function StarField() {
   const holeRef = useRef(null);
   const hoveredRef = useRef(false);
   const mouseRef = useRef({ x: -1, y: -1 });
+
+  // the hidden 6
+  const sixRef = useRef(null);
+  const sixButtonRef = useRef(null);
+  const lastDrawRef = useRef(0);
+  const pausedRef = useRef(paused);
+  const handlersRef = useRef({});
+  handlersRef.current = { onSixNear, onSixStage, onSixEnter };
 
   // custom cursor: one element pinned to the pointer (sparkle + state ring + click ripple)
   const cursorElRef = useRef(null);
@@ -179,6 +192,14 @@ function StarField() {
       label.style.left = `${spot.x}px`;
       label.style.top = `${spot.top}px`;
     }
+  }, []);
+
+  // keep the hidden stars out from under the text and the black hole
+  const clearSixStars = useCallback(() => {
+    const hole = holeRef.current;
+    if (!sixRef.current) return;
+    const [left, top, right, bottom] = hole ? holeBox(hole.x, hole.y, hole.w, hole.h) : [];
+    sixRef.current.setObstacles(contentRects(), hole ? { left, top, right, bottom } : null);
   }, []);
 
   // size + place the black hole canvas in the margin beside the content column;
@@ -231,7 +252,8 @@ function StarField() {
     c.style.height = `${bh}px`;
     c.style.transform = `translate(${hole.x - bw / 2}px, ${hole.y - bh / 2}px)`;
     placeLabel();
-  }, [placeLabel]);
+    clearSixStars();
+  }, [placeLabel, clearSixStars]);
 
   const spawnBlackHole = useCallback(() => {
     if (holeRef.current || !ensureRenderer()) return;
@@ -290,6 +312,7 @@ function StarField() {
     const ctx = c.getContext('2d');
     ctx.scale(dpr, dpr);
     layoutBlackHole();
+    if (sixRef.current) sixRef.current.resize(w, h, contentRects());
   }, [layoutBlackHole]);
 
   // ── Render the black hole + its pull on nearby stars ──
@@ -360,6 +383,15 @@ function StarField() {
   const draw = useCallback((now) => {
     const c = canvasRef.current;
     if (!c) return;
+    const cur = cursorRef.current;
+    if (pausedRef.current) {
+      if (cur.visible) setCursorState(cur.overLink || (coverHover && coverHover.current) ? 'six' : 'idle');
+      lastDrawRef.current = now;
+      animRef.current = requestAnimationFrame(draw);
+      return;
+    }
+    const six = sixRef.current;
+    const sky = six ? six.stage : 1;
     const ctx = c.getContext('2d');
     const stars = starsRef.current;
     const { w, h } = sizeRef.current;
@@ -398,7 +430,7 @@ function StarField() {
         ctx.moveTo(seg[n], seg[n + 1]);
         ctx.lineTo(seg[n + 2], seg[n + 3]);
       }
-      ctx.strokeStyle = `rgba(129,140,248,${((k + 1) / LINE_ALPHA_LEVELS) * LINE_MAX_ALPHA})`;
+      ctx.strokeStyle = `rgba(129,140,248,${((k + 1) / LINE_ALPHA_LEVELS) * LINE_MAX_ALPHA * sky})`;
       ctx.stroke();
       seg.length = 0;
     }
@@ -411,7 +443,7 @@ function StarField() {
       const fadeIn = age < 800 ? age / 800 : 1;
       const pulse = 1 + Math.sin(now * 0.002 + star.phase) * 0.25;
       const r = star.r * pulse * fadeIn;
-      const alpha = star.alpha * fadeIn;
+      const alpha = star.alpha * fadeIn * sky * (six ? six.clearance(star.x, star.y) : 1);
 
       // glow
       const glowR = r * 5;
@@ -433,20 +465,71 @@ function StarField() {
     // black hole renders on its own WebGL canvas layered above this one
     updateBlackHole(now);
 
-    const cur = cursorRef.current;
-    hoveredRef.current = !cur.overLink && hitsBlackHole(holeRef.current, mouseRef.current.x, mouseRef.current.y);
-    c.style.cursor = hoveredRef.current ? 'pointer' : 'crosshair';   // used only without the custom cursor
+    const mouse = mouseRef.current;
+    let onSix = false;
+    if (six) {
+      six.draw(ctx, now, Math.min(0.1, Math.max(0, now - lastDrawRef.current) / 1000), mouse);
+      onSix = !cur.overLink && six.hits(mouse.x, mouse.y);
+      bhCanvasRef.current.style.opacity = six.stage > 0.99 ? '' : six.stage;
+    }
+    lastDrawRef.current = now;
 
-    if (cur.visible) setCursorState(hoveredRef.current ? 'hole' : cur.overLink ? 'link' : 'idle');
+    hoveredRef.current = !cur.overLink && !onSix && sky > 0.9 && hitsBlackHole(holeRef.current, mouse.x, mouse.y);
+    c.style.cursor = hoveredRef.current || onSix ? 'pointer' : 'crosshair';   // used only without the custom cursor
+
+    if (cur.visible) setCursorState(onSix ? 'six' : hoveredRef.current ? 'hole' : cur.overLink ? 'link' : 'idle');
 
     animRef.current = requestAnimationFrame(draw);
-  }, [updateBlackHole, setCursorState]);
+  }, [updateBlackHole, setCursorState, coverHover]);
+
+  // the button under the finished 6; null hides it
+  const placeSixButton = useCallback((spot) => {
+    const el = sixButtonRef.current;
+    if (!el) return;
+    el.classList.toggle('visible', !!spot);
+    if (spot) {
+      el.style.left = `${spot.x}px`;
+      el.style.top = `${spot.y}px`;
+    }
+  }, []);
+
+  useEffect(() => {
+    sixRef.current = createConstellation({
+      reducedMotion: REDUCED_MOTION,
+      onFirst: () => handlersRef.current.onSixNear && handlersRef.current.onSixNear(),
+      onStage: (on) => handlersRef.current.onSixStage && handlersRef.current.onSixStage(on),
+      onReady: placeSixButton,
+      onEnter: () => handlersRef.current.onSixEnter && handlersRef.current.onSixEnter(),
+    });
+    return () => { sixRef.current = null; };
+  }, [placeSixButton]);
+
+  // start the 6 over once the visitor is back from the page behind it
+  useEffect(() => {
+    if (pausedRef.current && !paused && sixRef.current) sixRef.current.reset();
+    pausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !pausedRef.current && sixRef.current) sixRef.current.dismiss();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     resize();
     window.addEventListener('resize', resize);
     // the text scrolls but the label is fixed, so re-check for collisions
-    window.addEventListener('scroll', placeLabel, { passive: true });
+    let settle = 0;
+    const onScroll = () => {
+      placeLabel();
+      clearTimeout(settle);
+      settle = setTimeout(clearSixStars, 180);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    if (document.fonts) document.fonts.ready.then(clearSixStars);   // text reflows when Inter arrives
     animRef.current = requestAnimationFrame(draw);
 
     const w = window.innerWidth;
@@ -457,16 +540,19 @@ function StarField() {
 
     return () => {
       window.removeEventListener('resize', resize);
-      window.removeEventListener('scroll', placeLabel);
+      window.removeEventListener('scroll', onScroll);
+      clearTimeout(settle);
       cancelAnimationFrame(animRef.current);
       if (rendererRef.current) rendererRef.current.dispose();
       rendererRef.current = null;
       holeRef.current = null;
     };
-  }, [resize, draw, addStar, placeLabel]);
+  }, [resize, draw, addStar, placeLabel, clearSixStars]);
 
   const handleClick = (e) => {
     if (e.target.closest('a, button')) return;
+
+    if (sixRef.current && sixRef.current.click(e.clientX, e.clientY)) return;
 
     if (hitsBlackHole(holeRef.current, e.clientX, e.clientY)) {
       window.open(BLACK_HOLE_URL, '_blank', 'noopener,noreferrer');
@@ -502,7 +588,7 @@ function StarField() {
       if (!FINE_POINTER || !el) return;
       // moved in the event itself (not on the next animation frame) so it never lags
       el.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
-      if (cur.overLink) setCursorState('link');
+      if (cur.overLink && !pausedRef.current) setCursorState('link');
       if (!cur.visible) {
         cur.visible = true;
         el.classList.add('visible');
@@ -582,6 +668,13 @@ function StarField() {
           <path d="M7 7h10v10"/>
         </svg>
       </div>
+      <button ref={sixButtonRef} type="button" className="six-enter" onClick={() => sixRef.current && sixRef.current.enter()}>
+        Six years
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 12h14"/>
+          <path d="M13 6l6 6-6 6"/>
+        </svg>
+      </button>
       <div ref={cursorElRef} className="cursor" data-state="idle" aria-hidden="true">
         <div className="cursor-ring" />
         <div ref={rippleRef} className="cursor-ripple" />

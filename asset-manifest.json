@@ -1,13 +1,21 @@
 {
   "files": {
-    "main.css": "/static/css/main.fb7e24a1.css",
-    "main.js": "/static/js/main.ad01a2bb.js",
+    "main.css": "/static/css/main.81caad27.css",
+    "main.js": "/static/js/main.a904e93e.js",
+    "static/css/947.caf4b167.chunk.css": "/static/css/947.caf4b167.chunk.css",
+    "static/js/947.0d2123a5.chunk.js": "/static/js/947.0d2123a5.chunk.js",
+    "static/media/bodoni-moda-latin-wght-italic.woff2": "/static/media/bodoni-moda-latin-wght-italic.4481ded601adf7528720.woff2",
+    "static/media/bodoni-moda-math-wght-italic.woff2": "/static/media/bodoni-moda-math-wght-italic.18d93f7fa228ed2eb9e3.woff2",
+    "static/media/bodoni-moda-symbols-wght-italic.woff2": "/static/media/bodoni-moda-symbols-wght-italic.45310e7e29ee0ab7ae82.woff2",
+    "static/media/bodoni-moda-latin-ext-wght-italic.woff2": "/static/media/bodoni-moda-latin-ext-wght-italic.0dd5b7a5f7701d3dcf0e.woff2",
     "index.html": "/index.html",
-    "main.fb7e24a1.css.map": "/static/css/main.fb7e24a1.css.map",
-    "main.ad01a2bb.js.map": "/static/js/main.ad01a2bb.js.map"
+    "main.81caad27.css.map": "/static/css/main.81caad27.css.map",
+    "main.a904e93e.js.map": "/static/js/main.a904e93e.js.map",
+    "947.caf4b167.chunk.css.map": "/static/css/947.caf4b167.chunk.css.map",
+    "947.0d2123a5.chunk.js.map": "/static/js/947.0d2123a5.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.fb7e24a1.css",
-    "static/js/main.ad01a2bb.js"
+    "static/css/main.81caad27.css",
+    "static/js/main.a904e93e.js"
   ]
 }

@@ -22,7 +22,6 @@ export const YEARS = [
 export const FINALE = {
   title: 'Happy anniversary, Rachel.',
   line: 'All this time, we were drawing a six.',
-  signoff: 'Love, Ben',
 };
 
 // In order along the trail. Files live in public/six/: <id>.webp, plus <id>.mp4

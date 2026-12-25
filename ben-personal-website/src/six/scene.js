@@ -285,6 +285,7 @@ export function createScene(canvas, { photos, years, reducedMotion, onFrame, onF
         v.playsInline = true;
         v.preload = 'auto';
         v.src = URL.createObjectURL(b);
+        v.onerror = () => { if (!stale() && it.video === v && v.src) { it.video = null; gl.deleteTexture(it.tex); it.tex = null; it.mix = 0; still().catch(() => {}); } };
         it.video = v;
         it.tex = newTexture(gl.LINEAR);
         it.lastTime = -1;

@@ -53,7 +53,7 @@ function PhotoList() {
         </section>
       ))}
       <h2>{FINALE.title}</h2>
-      <p>{FINALE.signoff}</p>
+      <p>{FINALE.line}</p>
     </div>
   );
 }
@@ -343,7 +343,6 @@ function Anniversary({ open, hoverRef, onShown, onHidden, onClose }) {
             <h2>{FINALE.title}</h2>
             <p>{FINALE.line}</p>
             {days !== null && <p className="six-days">{days.toLocaleString()} days and counting.</p>}
-            <p className="six-signoff">{FINALE.signoff}</p>
             <button type="button" className="six-pill" onClick={() => goTo(0, false)}>
               <Icon d={['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5']} /> Go around again
             </button>

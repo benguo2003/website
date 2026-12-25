@@ -36,8 +36,13 @@ function Content() {
     }, []);
 
     const openSix = useCallback(() => {
-        window.history.pushState(null, '', SIX_HASH);
-        pushedRef.current = true;
+        // sandboxed previews refuse history changes; the page still opens, just without Back support
+        try {
+            window.history.pushState(null, '', SIX_HASH);
+            pushedRef.current = true;
+        } catch (e) {
+            pushedRef.current = false;
+        }
         setSixOpen(true);
     }, []);
 
@@ -46,7 +51,9 @@ function Content() {
             pushedRef.current = false;
             window.history.back();
         } else {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            try {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            } catch (e) { /* sandboxed: the address never changed */ }
             setSixOpen(false);
         }
     }, []);

@@ -16,6 +16,7 @@ const GOLD = '255, 208, 150';
 const PALE = '255, 240, 230';
 const SPRITE = 64;
 
+const HIT = 38;               // click radius around each star
 const GATHER_MS = 2300;
 const DIVE_MS = 1500;
 const DIVE_HANDOFF = 0.62;    // fraction of the dive at which the next page takes over
@@ -86,6 +87,7 @@ export function createConstellation({ reducedMotion, onFirst, onStage, onReady, 
   let w = 0;
   let h = 0;
   let rects = [];
+  let hole = null;            // the black hole's box, once it's there
   let phase = 'idle';         // idle | gather | hold | dive | scatter
   let since = 0;
   let entered = false;
@@ -99,7 +101,7 @@ export function createConstellation({ reducedMotion, onFirst, onStage, onReady, 
 
   // ── placement ──
   const free = (x, y, pad) => x > 26 && y > 26 && x < w - 26 && y < h - 26
-    && rects.every((r) => x < r.left - pad || x > r.right + pad || y < r.top - pad || y > r.bottom + pad);
+    && (hole ? [...rects, hole] : rects).every((r) => x < r.left - pad || x > r.right + pad || y < r.top - pad || y > r.bottom + pad);
 
   const findSpot = (others) => {
     let best = null;
@@ -107,7 +109,7 @@ export function createConstellation({ reducedMotion, onFirst, onStage, onReady, 
     for (let i = 0; i < 140; i++) {
       const x = 26 + Math.random() * (w - 52);
       const y = 26 + Math.random() * (h - 52);
-      const pad = i < 100 ? 22 : 8;
+      const pad = i < 100 ? 34 : 16;
       if (!free(x, y, pad)) continue;
       // spread out, but with enough noise that it doesn't look like a grid
       const near = others.reduce((m, o) => Math.min(m, Math.hypot(o.x - x, o.y - y)), Math.hypot(w, h) / 3);
@@ -122,7 +124,7 @@ export function createConstellation({ reducedMotion, onFirst, onStage, onReady, 
     lit = [];
     for (let i = 0; i < COUNT; i++) {
       const p = findSpot(stars);
-      stars.push({ ...p, fx: p.x / w, fy: p.y / h, phase: Math.random() * TWO_PI, color: i % 2 ? GOLD : ROSE, litAt: 0, order: -1, born: now + 1200 + i * 350 });
+      stars.push({ ...p, fx: p.x / w, fy: p.y / h, phase: Math.random() * TWO_PI, color: i % 2 ? GOLD : ROSE, litAt: 0, order: -1, born: now + 150 + i * 90 });
     }
   };
 
@@ -185,7 +187,7 @@ export function createConstellation({ reducedMotion, onFirst, onStage, onReady, 
     }
   };
 
-  const starAt = (x, y) => stars.find((s) => !s.litAt && Math.hypot(s.x - x, s.y - y) < 26);
+  const starAt = (x, y) => stars.find((s) => !s.litAt && Math.hypot(s.x - x, s.y - y) < HIT);
 
   const onSix = (x, y) => {
     const ux = (x - layout.cx) / layout.k;
@@ -231,15 +233,26 @@ export function createConstellation({ reducedMotion, onFirst, onStage, onReady, 
   const drawIdle = (ctx, now, mouse, alpha) => {
     drawLines(ctx, now, alpha);
     stars.forEach((s) => {
-      const age = clamp01((now - s.born) / 1400);
+      const age = easeOut(clamp01((now - s.born) / 450));
       if (!age) return;
       const near = s.litAt ? 0 : clamp01(1 - Math.hypot(mouse.x - s.x, mouse.y - s.y) / 130);
       const breathe = 0.5 + 0.5 * Math.sin(now * 0.0021 + s.phase);
       // each one catches the light every few seconds
       const flash = Math.max(0, Math.sin(now * 0.00105 + s.phase)) ** 18;
       if (!s.litAt) {
-        stamp(ctx, s.color, s.x, s.y, (9 + breathe * 3 + near * 10) * age, (0.6 + 0.25 * breathe + near * 0.3) * age * alpha);
-        if (!reducedMotion) glint(ctx, s.x, s.y, 5 + 9 * flash + near * 6, (flash * 0.9 + near * 0.8) * alpha);
+        // always a four-point sparkle, so it never reads as one of the round drifting stars
+        stamp(ctx, s.color, s.x, s.y, (30 + breathe * 7 + near * 14) * age, (0.85 + 0.15 * breathe) * age * alpha);
+        glint(ctx, s.x, s.y, (12 + breathe * 2.5 + 7 * flash + near * 6) * age, 0.95 * age * alpha);
+        // and a slow ring, like a ping
+        const ping = ((now * 0.0004 + s.phase / TWO_PI) % 1);
+        if (!reducedMotion) {
+          ctx.globalAlpha = (1 - ping) ** 2 * 0.55 * age * alpha;
+          ctx.strokeStyle = `rgb(${s.color})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 13 + easeOut(ping) * 22, 0, TWO_PI);
+          ctx.stroke();
+        }
         return;
       }
       const t = (now - s.litAt) / 1000;
@@ -374,8 +387,17 @@ export function createConstellation({ reducedMotion, onFirst, onStage, onReady, 
     }
   };
 
+  // move any star that something now covers
+  const uncover = () => {
+    stars.forEach((s) => {
+      if (free(s.x, s.y, 14)) return;
+      Object.assign(s, findSpot(stars.filter((o) => o !== s)), { born: performance.now() });
+      s.fx = s.x / w;
+      s.fy = s.y / h;
+    });
+  };
+
   return {
-    get phase() { return phase; },
     stage: 1,       // how visible the regular sky should be, 0..1
 
     resize(nw, nh, contentRects) {
@@ -389,16 +411,30 @@ export function createConstellation({ reducedMotion, onFirst, onStage, onReady, 
       stars.forEach((s) => {
         s.x = s.fx * w;
         s.y = s.fy * h;
-        if (!free(s.x, s.y, 14)) {
-          Object.assign(s, findSpot(stars.filter((o) => o !== s)));
-          s.fx = s.x / w;
-          s.fy = s.y / h;
-        }
       });
+      uncover();
       if (phase !== 'idle') {
         placeSix();
         if (phase === 'hold') onReady({ x: layout.cx, y: layout.cy + layout.k * 1.12 });
       }
+    },
+
+    // the page scrolled or its text moved, or the black hole showed up
+    setObstacles(contentRects, holeRect) {
+      rects = contentRects;
+      hole = holeRect;
+      if (phase === 'idle') uncover();
+    },
+
+    // 0..1: drifting stars fade out close to a hidden one so they don't mix
+    clearance(x, y) {
+      if (phase !== 'idle') return 1;
+      let k = 1;
+      for (let i = 0; i < stars.length; i++) {
+        const d = Math.hypot(stars[i].x - x, stars[i].y - y);
+        if (d < 60) k = Math.min(k, clamp01((d - 30) / 30));
+      }
+      return k;
     },
 
     // true when the pointer is over something here worth clicking

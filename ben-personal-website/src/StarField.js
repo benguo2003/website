@@ -194,6 +194,14 @@ function StarField({ paused = false, coverHover, onSixNear, onSixStage, onSixEnt
     }
   }, []);
 
+  // keep the hidden stars out from under the text and the black hole
+  const clearSixStars = useCallback(() => {
+    const hole = holeRef.current;
+    if (!sixRef.current) return;
+    const [left, top, right, bottom] = hole ? holeBox(hole.x, hole.y, hole.w, hole.h) : [];
+    sixRef.current.setObstacles(contentRects(), hole ? { left, top, right, bottom } : null);
+  }, []);
+
   // size + place the black hole canvas in the margin beside the content column;
   // side/fy keep its spot across resizes
   const layoutBlackHole = useCallback(() => {
@@ -244,7 +252,8 @@ function StarField({ paused = false, coverHover, onSixNear, onSixStage, onSixEnt
     c.style.height = `${bh}px`;
     c.style.transform = `translate(${hole.x - bw / 2}px, ${hole.y - bh / 2}px)`;
     placeLabel();
-  }, [placeLabel]);
+    clearSixStars();
+  }, [placeLabel, clearSixStars]);
 
   const spawnBlackHole = useCallback(() => {
     if (holeRef.current || !ensureRenderer()) return;
@@ -434,7 +443,7 @@ function StarField({ paused = false, coverHover, onSixNear, onSixStage, onSixEnt
       const fadeIn = age < 800 ? age / 800 : 1;
       const pulse = 1 + Math.sin(now * 0.002 + star.phase) * 0.25;
       const r = star.r * pulse * fadeIn;
-      const alpha = star.alpha * fadeIn * sky;
+      const alpha = star.alpha * fadeIn * sky * (six ? six.clearance(star.x, star.y) : 1);
 
       // glow
       const glowR = r * 5;
@@ -513,7 +522,14 @@ function StarField({ paused = false, coverHover, onSixNear, onSixStage, onSixEnt
     resize();
     window.addEventListener('resize', resize);
     // the text scrolls but the label is fixed, so re-check for collisions
-    window.addEventListener('scroll', placeLabel, { passive: true });
+    let settle = 0;
+    const onScroll = () => {
+      placeLabel();
+      clearTimeout(settle);
+      settle = setTimeout(clearSixStars, 180);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    if (document.fonts) document.fonts.ready.then(clearSixStars);   // text reflows when Inter arrives
     animRef.current = requestAnimationFrame(draw);
 
     const w = window.innerWidth;
@@ -524,13 +540,14 @@ function StarField({ paused = false, coverHover, onSixNear, onSixStage, onSixEnt
 
     return () => {
       window.removeEventListener('resize', resize);
-      window.removeEventListener('scroll', placeLabel);
+      window.removeEventListener('scroll', onScroll);
+      clearTimeout(settle);
       cancelAnimationFrame(animRef.current);
       if (rendererRef.current) rendererRef.current.dispose();
       rendererRef.current = null;
       holeRef.current = null;
     };
-  }, [resize, draw, addStar, placeLabel]);
+  }, [resize, draw, addStar, placeLabel, clearSixStars]);
 
   const handleClick = (e) => {
     if (e.target.closest('a, button')) return;

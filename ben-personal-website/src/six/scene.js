@@ -328,15 +328,17 @@ export function createScene(canvas, { photos, years, reducedMotion, onFrame, onF
     }
   };
 
+  let sideScale = 1;
   const place = (it, pull) => {
-    const p = trail.at(lerp(it.s, it.evenS, pull), it.side * it.out, scratch);
+    const p = trail.at(lerp(it.s, it.evenS, pull), it.side * it.out * sideScale, scratch);
     it.x = p.x;
     it.y = p.y;
   };
   const scratch = {};
 
   // ── camera ──
-  // the camera leans toward whichever photo it's passing
+  // On narrow screens the camera leans toward the photo it's passing, but only when
+  // moving slowly: photos alternate sides, so following them at speed would shake the view.
   const STEP = 0.1;
   let lean = [];
   let W = 1;
@@ -374,7 +376,11 @@ export function createScene(canvas, { photos, years, reducedMotion, onFrame, onF
   const leanAt = (s) => {
     const f = clamp(s / STEP, 0, lean.length - 1.001);
     const i = Math.floor(f);
-    return [lerp(lean[i][0], lean[i + 1][0], f - i), lerp(lean[i][1], lean[i + 1][1], f - i)];
+    const p = trail.at(s, 0, scratch);
+    return [
+      lerp(p.x, lerp(lean[i][0], lean[i + 1][0], f - i), calm),
+      lerp(p.y, lerp(lean[i][1], lean[i + 1][1], f - i), calm),
+    ];
   };
 
   const distFor = (h) => (h * FOCAL) / 2;
@@ -389,7 +395,8 @@ export function createScene(canvas, { photos, years, reducedMotion, onFrame, onF
     canvas.height = Math.round(h * dpr);
     const aspect = w / h;
     viewH = Math.max(2.9, 1.8 / aspect);
-    buildLean(aspect < 0.8 ? 0.95 : 0.45);
+    sideScale = aspect < 0.8 ? 0.82 : 1;
+    buildLean(aspect < 0.8 ? 0.6 : 0);
 
     // final framing: beside the text on wide screens, above it on tall ones
     const fullH = 1.96 * trail.scale + 2.6;
@@ -425,6 +432,7 @@ export function createScene(canvas, { photos, years, reducedMotion, onFrame, onF
   let u = 0;
   let q = 0;                  // 0 on the trail, 1 fully pulled back
   let velocity = 0;
+  let calm = 1;               // 1 at rest, 0 when scrolling fast
   let clock = 0;
   let started = 0;
   let last = 0;
@@ -494,7 +502,8 @@ export function createScene(canvas, { photos, years, reducedMotion, onFrame, onF
     const prevU = u;
     u += (target - u) * (reducedMotion ? 1 : damp(6.5, dt));
     if (Math.abs(target - u) < 0.0004) u = target;
-    velocity += ((u - prevU) / dt - velocity) * damp(9, dt);
+    velocity += ((u - prevU) / dt - velocity) * damp(5, dt);
+    calm += (1 - smooth(clamp01(Math.abs(velocity) / 1.6)) - calm) * damp(2.5, dt);
     q = clamp01((u - length) / FINALE_LEN);
     const pull = reducedMotion ? (q > 0.45 ? 1 : 0) : easeInOut(clamp01(q / 0.86));
 
@@ -509,9 +518,9 @@ export function createScene(canvas, { photos, years, reducedMotion, onFrame, onF
     const dist = near * (finalDist / near) ** pull * (1 + (1 - entryK) * 1.6);
     const still = reducedMotion ? 0 : 1;
     const drift = still * pull * 0.13;
-    const yaw = still * (pointer.sx * 0.07 + clamp(velocity * 0.004, -0.06, 0.06)) + Math.sin(clock * 0.24) * drift;
+    const yaw = still * pointer.sx * 0.07 + Math.sin(clock * 0.24) * drift;
     const pitch = still * -pointer.sy * 0.05 + Math.cos(clock * 0.19) * drift * 0.45;
-    const roll = still * (Math.sin(s * 0.16) * 0.045 * (1 - pull) + (1 - entryK) * -0.5);
+    const roll = still * (Math.sin(s * 0.1) * 0.02 * (1 - pull) + (1 - entryK) * -0.5);
     // move most of the way to the center early on, so the 6 stays framed as it appears
     const slide = smooth(clamp01(pull * 1.15));
     setCamera(lerp(lx, finalX, slide), lerp(ly, finalY, slide), dist, yaw, pitch, roll);
@@ -594,7 +603,7 @@ export function createScene(canvas, { photos, years, reducedMotion, onFrame, onF
     gl.uniform3fv(un.uCenter, c);
     gl.uniform3fv(un.uAxisX, ax);
     gl.uniform3fv(un.uAxisY, ay);
-    const flex = reducedMotion ? 0 : clamp(velocity * 0.014, -0.16, 0.16) * (1 - it.lift) * (1 - q);
+    const flex = reducedMotion ? 0 : clamp(velocity * 0.007, -0.07, 0.07) * (1 - it.lift) * (1 - q);
     const p = trail.at(Math.min(it.s, length), 0, scratch);
     gl.uniform2f(un.uBend, p.ny * flex, -p.nx * flex);
     gl.uniform4f(un.uCell, (it.index % 8) / 8, Math.floor(it.index / 8) / 8, 1 / 8, 1 / 8);

@@ -20,7 +20,7 @@ export const YEARS = [
 ];
 
 export const FINALE = {
-  title: 'Happy anniversary, Rachel.',
+  title: 'Happy 6th Anniversary, Bobabolt',
   line: 'All this time, we were drawing a six.',
 };
 

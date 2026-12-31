@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import { createBlackHole, ASPECT as BH_ASPECT, SHADOW_FRAC } from './BlackHole';
 import { createConstellation } from './six/constellation';
+import { SIX_ENABLED } from './six/enabled';
 
 const CONNECTION_DIST = 150;
 const CONNECTION_DIST_SQ = CONNECTION_DIST * CONNECTION_DIST;
@@ -494,6 +495,7 @@ function StarField({ paused = false, coverHover, onSixNear, onSixStage, onSixEnt
   }, []);
 
   useEffect(() => {
+    if (!SIX_ENABLED) return undefined;
     sixRef.current = createConstellation({
       reducedMotion: REDUCED_MOTION,
       onFirst: () => handlersRef.current.onSixNear && handlersRef.current.onSixNear(),
@@ -668,13 +670,15 @@ function StarField({ paused = false, coverHover, onSixNear, onSixStage, onSixEnt
           <path d="M7 7h10v10"/>
         </svg>
       </div>
-      <button ref={sixButtonRef} type="button" className="six-enter" onClick={() => sixRef.current && sixRef.current.enter()}>
-        Six years
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 12h14"/>
-          <path d="M13 6l6 6-6 6"/>
-        </svg>
-      </button>
+      {SIX_ENABLED && (
+        <button ref={sixButtonRef} type="button" className="six-enter" onClick={() => sixRef.current && sixRef.current.enter()}>
+          Six years
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 12h14"/>
+            <path d="M13 6l6 6-6 6"/>
+          </svg>
+        </button>
+      )}
       <div ref={cursorElRef} className="cursor" data-state="idle" aria-hidden="true">
         <div className="cursor-ring" />
         <div ref={rippleRef} className="cursor-ripple" />

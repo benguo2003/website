@@ -1,14 +1,16 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import StarField from './StarField';
+import { SIX_ENABLED } from './six/enabled';
 
 // the page behind the hidden 6; only downloaded once someone starts finding it
 const loadAnniversary = () => import('./six/Anniversary');
 const Anniversary = lazy(loadAnniversary);
 const SIX_HASH = '#six';
+const atSix = () => SIX_ENABLED && window.location.hash === SIX_HASH;
 
 function Content() {
-    const [sixOpen, setSixOpen] = useState(() => window.location.hash === SIX_HASH);
+    const [sixOpen, setSixOpen] = useState(atSix);
     const [sixMounted, setSixMounted] = useState(sixOpen);   // stays up while it fades out
     const [sixCovers, setSixCovers] = useState(false);       // fully faded in
     const [sixStage, setSixStage] = useState(false);
@@ -17,7 +19,7 @@ function Content() {
 
     // the address bar decides whether the page is open, so Back works
     useEffect(() => {
-        const sync = () => setSixOpen(window.location.hash === SIX_HASH);
+        const sync = () => setSixOpen(atSix());
         window.addEventListener('popstate', sync);
         window.addEventListener('hashchange', sync);
         return () => {

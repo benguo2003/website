@@ -24,7 +24,7 @@ export const FINALE = {
   line: 'All this time, we were drawing a six.',
 };
 
-// In order along the trail. Files live in public/six/: <id>.webp, plus <id>.mp4
+// In order along the trail. Files live in public/six/ (six-media/ while the page is off): <id>.webp, plus <id>.mp4
 // for clips. atlas.webp holds a 256px tile of each, 8 per row, in this order.
 export const PHOTOS = [
   { id: '01', year: 2021, date: '2021-02', aspect: 1.3333 },

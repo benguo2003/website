@@ -1,13 +1,88 @@
-import React from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import StarField from './StarField';
+import { SIX_ENABLED } from './six/enabled';
+
+// the page behind the hidden 6; only downloaded once someone starts finding it
+const loadAnniversary = () => import('./six/Anniversary');
+const Anniversary = lazy(loadAnniversary);
+const SIX_HASH = '#six';
+const atSix = () => SIX_ENABLED && window.location.hash === SIX_HASH;
 
 function Content() {
-    return (
-        <div className="site">
-            <StarField />
+    const [sixOpen, setSixOpen] = useState(atSix);
+    const [sixMounted, setSixMounted] = useState(sixOpen);   // stays up while it fades out
+    const [sixCovers, setSixCovers] = useState(false);       // fully faded in
+    const [sixStage, setSixStage] = useState(false);
+    const pushedRef = useRef(false);
+    const coverHoverRef = useRef(false);
 
-            <main className="main">
+    // the address bar decides whether the page is open, so Back works
+    useEffect(() => {
+        const sync = () => setSixOpen(atSix());
+        window.addEventListener('popstate', sync);
+        window.addEventListener('hashchange', sync);
+        return () => {
+            window.removeEventListener('popstate', sync);
+            window.removeEventListener('hashchange', sync);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (sixOpen) setSixMounted(true);
+        else setSixCovers(false);
+    }, [sixOpen]);
+
+    const preloadSix = useCallback(() => {
+        loadAnniversary().then((m) => m.preload()).catch(() => {});
+    }, []);
+
+    const openSix = useCallback(() => {
+        // sandboxed previews refuse history changes; the page still opens, just without Back support
+        try {
+            window.history.pushState(null, '', SIX_HASH);
+            pushedRef.current = true;
+        } catch (e) {
+            pushedRef.current = false;
+        }
+        setSixOpen(true);
+    }, []);
+
+    const closeSix = useCallback(() => {
+        if (pushedRef.current) {
+            pushedRef.current = false;
+            window.history.back();
+        } else {
+            try {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            } catch (e) { /* sandboxed: the address never changed */ }
+            setSixOpen(false);
+        }
+    }, []);
+
+    return (
+        <div className={`site${sixStage ? ' six-stage' : ''}`}>
+            <StarField
+                paused={sixCovers}
+                coverHover={coverHoverRef}
+                onSixNear={preloadSix}
+                onSixStage={setSixStage}
+                onSixEnter={openSix}
+            />
+
+            {sixMounted && (
+                <Suspense fallback={null}>
+                    <Anniversary
+                        open={sixOpen}
+                        hoverRef={coverHoverRef}
+                        onShown={() => setSixCovers(true)}
+                        onHidden={() => setSixMounted(false)}
+                        onClose={closeSix}
+                    />
+                </Suspense>
+            )}
+
+            <main className="main" inert={sixOpen ? '' : undefined}>
                 {/* Hero */}
                 <section className="hero">
                     <p className="hero-greeting">Hey, I'm</p>

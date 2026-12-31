@@ -209,6 +209,55 @@
   transform: translate(-50%, 0);
 }
 
+/* --- The hidden 6 --- */
+/* the page steps back while the 6 has the screen */
+.main {
+  transition: opacity 0.9s ease;
+}
+
+.site.six-stage .main {
+  opacity: 0.05;
+}
+
+.site.six-stage .main a {
+  pointer-events: none;
+}
+
+.six-enter {
+  position: fixed;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 178, 168, 0.35);
+  background: rgba(10, 10, 10, 0.6);
+  color: #ffe9e2;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 0 28px rgba(255, 140, 140, 0.2);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 8px);
+  transition: opacity 0.4s ease, transform 0.4s ease, visibility 0.4s, border-color 0.25s ease;
+}
+
+.six-enter.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.six-enter:hover,
+.six-enter:focus-visible {
+  border-color: #ffb2a8;
+  outline: none;
+}
+
 /* --- Custom cursor (mouse devices only; StarField adds .custom-cursor) --- */
 .custom-cursor,
 .custom-cursor * {
@@ -278,6 +327,20 @@
   transform: scale(1);
   border: 1.5px solid #a78bfa;
   background: rgba(129, 140, 248, 0.12);
+  box-shadow: 0 0 0 1.5px rgba(10, 10, 10, 0.7);
+}
+
+/* the hidden 6 and its page: the same ring in rose */
+.cursor[data-state='six'] .cursor-star {
+  color: #fff1ec;
+  filter: drop-shadow(0 0 5px rgba(255, 150, 150, 0.95));
+}
+
+.cursor[data-state='six'] .cursor-ring {
+  opacity: 1;
+  transform: scale(1);
+  border: 1.5px solid #ffb2a8;
+  background: rgba(255, 158, 158, 0.12);
   box-shadow: 0 0 0 1.5px rgba(10, 10, 10, 0.7);
 }
 
